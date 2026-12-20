@@ -71,3 +71,16 @@ class Periodic(unittest.TestCase):
             p["engine"]="new"
             (root/"pause").touch()
             self.assertEqual(schedule.run(root,[p],send=echo)["toy"],"disabled")
+
+class LaunchEvidence(unittest.TestCase):
+    def test_records_first_event_only(self):
+        import milestones
+        with tempfile.TemporaryDirectory() as d:
+            args=(Path(d),"model","rev","mac")
+            milestones.record(*args,"start",now=10)
+            milestones.record(*args,"plan",now=15)
+            result=milestones.record(*args,"plan",now=30)
+            self.assertEqual(result["seconds"]["plan"],5)
+            self.assertIsNone(result["seconds"]["pass"])
+            with self.assertRaises(ValueError):
+                milestones.record(*args,"live",now=40)

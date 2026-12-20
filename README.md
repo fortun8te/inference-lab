@@ -99,3 +99,7 @@ For throughput estimates, run python3 ceiling.py without arguments to print the 
 The streaming benchmark and ceiling estimator derive from Sybil Solutions' MIT-licensed inference-optimisation-skill at fda968e7fc19. The cost fit derives from alesha-pro's MIT-licensed inference-optimization-playbook at 8ae16c8eb924. Both original license notices are distributed with the code. Catalog material remains with its respective authors.
 
 Use python3 schedule.py state --methods to include the daily technique library refresh in scheduled discovery. Add --profiles workers.json only for dedicated workers. The optional catalog client requires curl on the system path.
+
+## Timing an actual launch
+
+Run python3 milestones.py MODEL REVISION MACHINE start when work begins. Use a fixed model revision and a distinct machine name. Repeat with plan when a suitable route is identified, then load, pass, improvement and live as each stage is verified. For the latter four include --receipt followed by the identifier of the supporting run. The same stage cannot overwrite its first timestamp. Missing stages stay null. Records are local. This measures elapsed time from the first recorded start, including waits. It does not infer a release time or automatically certify the supplied evidence.
