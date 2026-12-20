@@ -694,7 +694,8 @@ def compare(baseline, candidate_results, model, model_revision, tokenizer,
                 cdist, cres = _dist_of(cand)
                 tv = tv_distance(bdist, bres, cdist, cres)
                 row["shared_kl_nats"] = shared_kl(bdist, cdist)
-            except Exception:
+            except Exception as exc:
+                row["evidence_error"] = str(exc)[:160]
                 reasons.append("missing_evidence:%s:invalid" % cid)
                 rows.append(row)
                 continue
