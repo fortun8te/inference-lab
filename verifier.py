@@ -113,7 +113,7 @@ CANARIES = [
     _canary("canary-07", "retrieval",
             "The blue folder contains the signed contract. The red folder contains receipts. "
             "Question: Which folder, by colour only, contains the signed contract? "
-            "Reply with only the colour.",
+            "Reply with only the colour in lowercase.",
             {"kind": "exact", "text": "blue"}),
     _canary("canary-08", "retrieval",
             "Queue order: Tomas, Priya, Jonas, Wren. "
@@ -167,7 +167,7 @@ CANARIES = [
             {"kind": "tool", "tool": "create_alarm", "arguments": {"time": "07:30", "label": "gym"}}, 96),
     _canary("canary-21", "json",
             'Reply with only JSON, no markdown fences: an object with keys "capital" and "currency" '
-            "giving the capital and currency of Norway.",
+            "giving the capital of Norway and the three-letter uppercase ISO 4217 currency code for Norway.",
             {"kind": "json", "value": {"capital": "Oslo", "currency": "NOK"}}, 96),
     _canary("canary-22", "json",
             "Reply with only JSON, no markdown fences: an array of the first three prime numbers.",
