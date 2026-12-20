@@ -1,0 +1,6 @@
+{"op":"rmsnorm","machine":"pc-5080","idea":"Use vector loads only on aligned row strides, then cover scalar tails.","status":"hypothesis"}
+{"op":"rmsnorm","machine":"mac","idea":"Reduce in SIMD groups before exchanging partials through threadgroup memory.","status":"hypothesis"}
+{"op":"rmsnorm","machine":"both","idea":"Reuse one inverse norm per row across all vector elements.","status":"hypothesis"}
+{"op":"rmsnorm","machine":"both","idea":"Sweep 64, 128 and 256 threads with the same FP32 accumulator.","status":"hypothesis"}
+{"op":"rmsnorm","machine":"both","idea":"Keep scale and reduction in float even when inputs use lower precision.","status":"hypothesis"}
+{"op":"rmsnorm","machine":"both","idea":"Test a working set larger than device cache before inferring DRAM bandwidth.","status":"hypothesis"}

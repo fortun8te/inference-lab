@@ -2,3 +2,7 @@ __pycache__/
 *.json
 *.jsonl
 .DS_Store
+
+kernels/.build/
+*.nsys-rep
+*.ncu-rep
