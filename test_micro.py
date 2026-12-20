@@ -63,3 +63,14 @@ class Micro(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+class MacLab(unittest.TestCase):
+    def test_mac_threshold_and_reference(self):
+        self.assertIsNone(micro.stop(4,.849,1.9,"mac"))
+        self.assertIsNotNone(micro.stop(4,.85,1.9,"mac"))
+        self.assertIsNone(micro.stop(4,.85,1.9,"pc-5080"))
+        ledger=[dict(machine="mac",op="rmsnorm",idea="SIMD reduction"),
+                dict(machine="both",op="review",idea="verify tails",kind="anti_pattern")]
+        context=micro.memory(ledger,[],"rmsnorm","mac")
+        self.assertEqual(context["anti_patterns"][0]["risk"],"verify tails")
+        self.assertEqual(context["ideas"][0]["idea"],"SIMD reduction")

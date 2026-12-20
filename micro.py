@@ -73,8 +73,9 @@ def judge(arms):
                 "paired win" if keep else "below noise or reversed pair")
 
 
-def stop(reverts,sol,ratio):
+def stop(reverts,sol,ratio,machine="pc-5080"):
     if reverts>=5:return "five consecutive reverts"
+    if machine=="mac" and sol>=.85:return "85% Mac bandwidth"
     if sol>=.88:return "88% bandwidth"
     if ratio>=2:return "2x baseline"
     return None
@@ -82,10 +83,12 @@ def stop(reverts,sol,ratio):
 
 def memory(ledger,history,op,machine):
     relevant=lambda x:x.get("op")==op and x.get("machine") in (machine,"both")
-    ideas=[x for x in ledger if relevant(x)]
+    ideas=[x for x in ledger if relevant(x) and x.get("kind")!="anti_pattern"]
+    anti=[{"risk":x["idea"][:360],"source":x.get("pr_url")} for x in ledger
+          if x.get("kind")=="anti_pattern" and x.get("machine") in ("both",machine) and x.get("op") in ("review",op)]
     failed=[x for x in history if relevant(x) and not x.get("keep")]
     wins=[dict(idea="threads="+str(x["threads"]),status="measured",gain=x["gain"]) for x in history if relevant(x) and x.get("keep")]
-    return dict(ideas=(wins[::-1]+ideas)[:5],failures=[{k:x.get(k) for k in ("threads","reason","hash")} for x in failed[-5:]])
+    return dict(anti_patterns=anti[-5:],ideas=(wins[::-1]+ideas)[:5],failures=[{k:x.get(k) for k in ("threads","reason","hash")} for x in failed[-5:]])
 
 
 def mutate(text,n):
@@ -125,7 +128,7 @@ def device(repo, variant, phase, machine, context):
     return row
 
 
-def run(root,state,machine,report=None,execute=False,variants=(256,128,64,32),worker=device,guard=None):
+def run(root,state,machine,report=None,execute=False,variants=(256,128,64,32),worker=device,guard=None,knowledge=None):
     op,diag=target(report)
     if op!="rmsnorm":
         return dict(state="unsupported",op=op,reason="no verified standalone adapter for this operation")
@@ -143,6 +146,13 @@ def run(root,state,machine,report=None,execute=False,variants=(256,128,64,32),wo
     src=repo/"kernels"/("rmsnorm_metal.mm" if machine=="mac" else "rmsnorm_cuda.cu")
     text=src.read_text()
     ledger=[json.loads(l) for l in (repo/"data/kernel_idioms.jsonl").read_text().splitlines() if l.strip()]
+    if knowledge:
+        path=knowledge/"kernel_idioms.jsonl"
+        if path.is_file():
+            ledger=[json.loads(line) for line in path.read_text().splitlines() if line]+ledger
+        checklist=knowledge/"edge_cases.json"
+        if checklist.is_file():
+            diag["review_checklist"]=list(json.loads(checklist.read_text()))
     hist=state/"history.jsonl"
     past=[json.loads(l) for l in hist.read_text().splitlines() if l.strip()] if hist.exists() else []
     winner=None
@@ -164,8 +174,8 @@ def run(root,state,machine,report=None,execute=False,variants=(256,128,64,32),wo
         if (state/"pause").exists():
             reason="paused"
             break
-        if original["sol"]>=.88:
-            reason="88% bandwidth"
+        if stop(0,original["sol"],1,machine):
+            reason=stop(0,original["sol"],1,machine)
             break
         candidate=mutate(text,n)
         fingerprint=digest((machine+revision+candidate).encode())
@@ -199,7 +209,7 @@ def run(root,state,machine,report=None,execute=False,variants=(256,128,64,32),wo
         else:
             rejected+=1
         reason=stop(rejected,max(a["sol"] for a in winner["arms"][1:3]) if winner else 0,
-                    1+winner["gain"] if winner else 1)
+                    1+winner["gain"] if winner else 1,machine)
         if reason:break
     result=dict(state="candidate" if winner else "no-win",job=str(job),initial_revision=revision,stop=reason or "grid exhausted",winner=winner)
     if winner:
@@ -209,7 +219,7 @@ def run(root,state,machine,report=None,execute=False,variants=(256,128,64,32),wo
     return result
 
 
-def main(argv=None,guard=None):
+def main(argv=None,guard=None,knowledge=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--machine",choices=BW,required=True)
     p.add_argument("--power",action="store_true",help="power sampling is already enabled when supported")
@@ -220,7 +230,7 @@ def main(argv=None,guard=None):
     a=p.parse_args(argv)
     if a.execute and (sys.platform=="darwin")!=(a.machine=="mac"):
         p.error("run on the selected hardware")
-    result=run(HERE,a.state,a.machine,json.loads(a.diagnosis.read_text()) if a.diagnosis else None,a.execute,guard=guard)
+    result=run(HERE,a.state,a.machine,json.loads(a.diagnosis.read_text()) if a.diagnosis else None,a.execute,guard=guard,knowledge=knowledge)
     if result.get("winner") and a.model and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*",a.model):
         result["promotion_command"]="opt run "+a.model+" --promotion "+result["winner"]["hash"]+" --execute"
     print(json.dumps(result,indent=2))
