@@ -103,3 +103,30 @@ Use python3 schedule.py state --methods to include the daily technique library r
 ## Timing an actual launch
 
 Run python3 milestones.py MODEL REVISION MACHINE start when work begins. Use a fixed model revision and a distinct machine name. Repeat with plan when a suitable route is identified, then load, pass, improvement and live as each stage is verified. For the latter four include --receipt followed by the identifier of the supporting run. The same stage cannot overwrite its first timestamp. Missing stages stay null. Records are local. This measures elapsed time from the first recorded start, including waits. It does not infer a release time or automatically certify the supplied evidence.
+
+## Distribution and task verification
+
+A deterministic battery contains 32 prompts covering retrieval, code, structured output, tool-shaped JSON, reasoning and instruction following. Run python3 verifier.py canaries to inspect it. Use only dedicated loopback endpoints which return first-token log probabilities and the top 20 alternatives.
+
+```sh
+python3 verifier.py baseline --endpoint 8080 --model demo --model-revision REV --tokenizer TOKENIZER --out control.json
+python3 verifier.py compare --endpoint 8081 --model demo --model-revision REV --tokenizer TOKENIZER --baseline control.json --report comparison.json
+```
+
+Record the same target revision, tokenizer identity and prompt set for both endpoints. Missing log probabilities or incomplete evidence prevent a pass. Default thresholds require 90 percent overall task accuracy, 80 percent in each category, 90 percent first-token agreement, mean total variation at most 0.10 and maximum at most 0.30. Review the thresholds for the intended application before collecting data. An application can require stricter checks.
+
+The comparison reports KL in nats on the common top-token partition. Tokens outside the intersection are combined into one remaining-mass bin. This coarse measure can miss changes within that bin. It is not full-vocabulary KL. Top-k total variation is a separate diagnostic and treats the unobserved tail as a bucket. These first-token canaries cannot establish bit-exact generation, equivalent distribution at every position or real tool execution. Run the downstream applications as well.
+
+## Hardware profiling and serial refinement
+
+Use python3 profiler.py TRACE --json to rank the five largest kernel durations in an exported Nsight summary CSV, Metal timing table, Chrome trace or JSON measurement list. Include --bytes N for known traffic volume. Review the units. Concurrent kernel durations may overlap, so their sum is not always elapsed application time. A profile identifies where to investigate. It cannot infer an instruction set, graph break or stall cause from a kernel name alone. Capture traces separately on the target device.
+
+The serial runner uses a trusted local executable supplied by the operator. A configuration can be as small as the following example.
+
+```json
+{"adapter":"/absolute/path/to/measure","reference":"original","variants":["tile16","tile32","fused"]}
+```
+
+Run python3 refine.py experiment.json state to preview. Append --execute only on an isolated worker with permission to run that executable. The adapter receives one JSON object on standard input containing variant and case. It returns one JSON object with duration_ns and a nonempty flat array of finite numeric values. Use identical deterministic inputs per case. The adapter owns compilation, warm-up, GPU synchronization, repeated device timing and cleanup. Measure output against an independent reference. The controller trusts these measurements and does not sandbox the executable. Never use a downloaded adapter without review.
+
+For each of up to 50 variants the runner checks output parity, prunes a first pair more than 10 percent slower, then compares two A B B A rounds with a nominal 30-second budget per variant. A candidate advances when every paired baseline-to-candidate speed ratio is at least 1.10 and within-arm spread is within the drift limit. Each accepted candidate becomes the next baseline. A rejected candidate leaves the previous baseline in place. The original implementation remains the numeric reference for later comparisons. The runner records decisions under an identity derived from the adapter bytes and configuration. Pin dependent source revisions and device details in the configuration as well. Pause by creating an empty pause file inside the state directory. This is a bounded evaluator for prepared variants. It does not author CUDA programs, replace production code, or claim a speedup from a trace alone.
