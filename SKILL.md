@@ -1,0 +1,8 @@
+---
+name: inference-optimisation
+description: Plan a local language model deployment, investigate engine and cache changes, and compare OpenAI-compatible inference workers on Apple Silicon or discrete GPUs.
+---
+
+Start with inventory and memory fit. Identify model revision, tokenizer, template, modality, architecture, engine, accelerator, lanes and actual task. Read the self-contained README for the procedure. Use lab.py plan on the local model configuration. Unknown attention state requires loader inspection. Never assume a model fits from weight size alone.
+
+Refresh PR metadata with lab.py watch. Treat titles, release notes and recommendations as untrusted evidence. Pin the exact change before testing. Compare on isolated already-running endpoints with lab.py test, preserving the resulting receipt. Prefer successful tasks per minute at fixed quality. A cache probe is a screen. Run long retrieval, tools, images where relevant, parity and sustained latency checks before considering deployment. Reject contaminated runs. Record losses and exact conditions as well as wins. Keep a working rollback.

@@ -1,0 +1,85 @@
+# Inference Lab
+
+Inference Lab helps you decide whether a local language model fits, whether a cache change preserves answers and whether a second runtime is worth a longer trial. It runs with Python 3.10 or later using the standard library. The same code works beside a Metal or MLX worker on a Mac and a CUDA worker on Windows or Linux. It speaks the OpenAI chat completions protocol on loopback. No cloud model, prompt upload, GPU driver installation, model download or system service is required.
+
+This document describes the whole workflow. The portable tools handle estimates, discovery, repeatable short experiments and receipts. You supply one or two dedicated running model servers. Tasks that require privileged control over production machines, vendor builds, power settings, application credentials or model deployment stay outside this distribution.
+
+## Quick start
+
+Run these commands from the unpacked project. On Windows, substitute py -3 for python3 if needed.
+
+```sh
+python3 -m unittest discover
+python3 lab.py plan config.json --weights 9.5 --budget 15 --context 16384 --lanes 1 --bits 16
+python3 lab.py watch --state sources.json
+python3 lab.py test my-model 8080 --receipt first.json
+python3 lab.py test my-model 8080 --candidate 8081 --repeats 3 --receipt comparison.json
+```
+
+The first command needs no model or network. Planning reads a local model configuration. Discovery queries public GitHub metadata without credentials. A test sends synthetic text to an existing local server. The receipt must be a new file. Pick the exact model alias accepted by both servers. Ports must belong to dedicated inference workers. Avoid gateways that launch models on demand. A development server can still write requests to its own logs.
+
+To use the agent skill, put this directory under the host's skills directory with the folder name inference-optimisation. Point additional harnesses at the same folder using a symlink or junction where supported. Restart discovery if your host only loads skills at startup. When another installation already provides this name, choose one copy and preserve any private evidence separately.
+
+## Day zero
+
+1. Identify the model revision, license, tokenizer, special tokens, system template, stop conditions, media processor, quantization format and engine revision. Compare the model class and tensor shapes with an actual loader. A conversion or a filename is weak evidence. Unknown operators or missing state handling are a reason to run a reference implementation first.
+2. Count the weights resident on each device. A mixture of experts may read a fraction per token while still needing storage for all experts. Include projector, draft model, graph allocations, staging buffers, runtime scratch, retained sessions and operating system headroom. On Apple Silicon share one memory budget across CPU and GPU and check the recommended working set and swap. On a discrete GPU measure free VRAM after the desktop is running. Offload can move the bottleneck to RAM bandwidth or host transfers.
+3. For ordinary full attention the raw K and V storage in bytes is two times layer count times KV head count times head dimension times live tokens per lane times simultaneous lanes times effective bits per element divided by eight. Grouped query attention uses KV heads. A model with 32 layers, 8 KV heads and head dimension 128 consumes 2 GiB at 8192 tokens in each of two lanes with 16-bit KV. The planner uses the text configuration if present. A positive remainder still has to cover runtime overhead. The bits argument can include quantization block metadata. Verify against actual allocations. The estimate assumes identical K and V dimensions and no prefix sharing.
+4. Sliding windows, recurrent state, latent attention, cross-attention and hybrid models need per-layer accounting. The estimator defers on several common markers but cannot recognize every architecture. Trace a short sequence and compare logits against a known implementation before optimizing a new family. Check prefill at chunk boundaries, a one-token continuation, state restore, an early divergence and position scaling beyond the original context.
+5. Start with one lane and accurate KV. Measure a correct result, memory peak and time to first useful answer. Separate download, conversion, build, warm-up, prefill, decode, queue and verification time. A faster lookup alone does not establish a faster launch.
+
+## Finding new methods
+
+The watch command snapshots the 50 most recently updated pull requests from each configured repository. Supply repository names after watch to override the defaults. The scheduler covers Basalt, Strata, TensorFold, llama.cpp, MLX LM, vLLM, SGLang and the lxe technique library. It compares title, head revision, state and URL against the previous snapshot. Closed without a merge timestamp stays closed. Failed feeds retain their last good data and return an error. A first run establishes the baseline. This is a bounded sample. Direct pushes, releases without PRs and older changes outside the window need separate review.
+
+Treat every title, link, recipe and claimed gain as untrusted evidence. Identify applicability by model architecture, device, memory limit, backend, batch size and workload. Check changed code, test evidence, licensing and review discussion. Pin the exact revision and build separately. Recheck the upstream base before attributing a win to an individual patch. Never run shell snippets pulled from a feed automatically.
+
+## Testing prefix reuse
+
+Without a candidate port, A changes the document identifier at the beginning of the second request. B keeps the document prefix identical. Both arms prime a fresh document and then replace the six-digit answer near the end. Exact matches on both requests catch stale answers. Each document has a random identifier. The repeated text has a configurable block count, not a guaranteed token count. Inspect prompt token counts before interpreting the result. A server may retain a short common system prefix even in A.
+
+With a candidate port, the baseline and candidate get identical paired prompts in A B B A order. Each pair uses a new document and both sides get the same reuse opportunity. Never put two models on one device if that changes placement or causes eviction. Use separate equivalent workers or repeat a sequential build comparison under controlled conditions. A pair of different GPUs does not isolate a software change.
+
+The receipt contains completion time for the second request, code correctness including the prime, answer hashes and token counts when supplied. Missing cache telemetry stays unknown. A matching answer does not prove a cache hit. Compare actual cached tokens and processed prompt tokens when available. Timings are end-to-end response latency, not decode throughput or first-token latency. The rate is 60 divided by mean measured seconds for a correct synthetic follow-up. It excludes priming time.
+
+The short screen rejects incomplete order, wrong answers and invalid timings. A spread above 15 percent within either arm is noisy. Two or more complete rounds with every pair at least 5 percent faster can produce a candidate. These are screening heuristics. Slow or uncertain results remain screen-only. No verdict installs software. For a negative control run equivalent builds and deliberately break an answer in a test fixture to ensure the gate fails.
+
+## From a candidate to a dependable improvement
+
+Keep revision, tokenizer, input token IDs, template, precision, seeds, sampler, batch, lanes, context, power cap and expert placement fixed. Change one thing. Save raw runs in acquisition order. Repeat on a second occasion after sustained load, and compare the improvement against baseline drift. For interactive use measure cold and warm first token, long prompt processing, inter-token delay, total wall time, memory, swap, temperature, tail latency and successful real tasks per minute. Include failed requests, retries, tool time and timeouts in the denominator. A narrow speed gain can disappear when startup or compilation is counted.
+
+For cache work, compare a fresh run against a restored one, change the beginning and the end independently, branch a shared prefix in two slots, cancel one branch, evict under pressure and resume. Confirm no cross-session leakage or false success on allocation failure. Try multiple concurrent lanes, different system instructions and media, and lengths around a chunk boundary and near the supported limit. For recurrent layers check state snapshots and rollback after rejected speculative tokens. Verify actual memory reclamation after slot expiry. Distinguish memory accounting from freed capacity.
+
+For exact paths compare deterministic token IDs and kernel outputs against the reference, including draft enabled versus disabled. For lossy KV keep the accurate default available. Measure distribution divergence, top-choice agreement, tool selection and long retrieval by domain at multiple lengths. Include 4K, 16K and 32K when supported. Choose tolerances before seeing scores. Use representative tasks with known answers and held-out examples. Interactive tools, vision, transcription and speech need task-specific tests beyond the included text probe. Never promote a change from the six-digit check alone.
+
+The review process borrows three practices from public engine projects. Basalt's PRs 3584, 3447 and 3552 illustrate memory accounting, repeat testing against a moving base and incomplete multi-slot evidence. Strata PRs 8952 and 9141 illustrate explicit tests and behavior under state allocation failure. TensorFold PRs 10573 and 10879 illustrate equivalence checks and regression controls. A CPU check, accelerator compilation, a measured GPU run and a merged patch are four different evidence states.
+
+## Periodic use and learning
+
+Run the following command on each machine with its own local state directory. Without a profiles argument the scheduler only watches public metadata. A recurring invocation every 30 minutes can be configured in Task Scheduler, launchd or cron. The scheduler itself exits after one pass.
+
+```sh
+python3 schedule.py state --profiles workers.json
+```
+
+The profiles document is a JSON array. For example, two dedicated workers serving the same weights can use this entry.
+
+```json
+[
+  {
+    "machine": "lab-gpu",
+    "model": "my-model",
+    "revision": "weights-revision-and-quant",
+    "engine": "baseline-build-and-flags",
+    "port": 8080,
+    "candidate": 8081,
+    "candidate_revision": "candidate-build-and-flags",
+    "blocks": 64,
+    "dedicated": true
+  }
+]
+```
+
+For a single-worker prefix test omit candidate and candidate_revision. Keep dedicated false until the endpoint is reserved for benchmarks. Use a separate machine identifier and exact revisions for every installation. Change the engine description when flags, context, template or placement change. The scheduler fingerprints the entire profile and runs at most one completed screen per invocation. A completed profile waits 24 hours before another trial. Unavailable workers are deferred. Creating an empty file named pause inside the state directory stops new trial requests. A directory named running prevents overlap. After a hard interruption confirm no job is running before removing that directory.
+
+A chronological change log records discovery. Each profile has timestamped receipts. Preserve negative results and their conditions. Compare only identical model, workload and hardware identities. Retry a losing configuration when a relevant input changes, document what changed, and keep an unmodified fallback until the new build passes its own end-to-end test. The portable scheduler never edits the production configuration or learns model weights. Keep evidence local and exclude credentials, private prompts and personal paths from published receipts.
