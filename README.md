@@ -83,3 +83,19 @@ The profiles document is a JSON array. For example, two dedicated workers servin
 For a single-worker prefix test omit candidate and candidate_revision. Keep dedicated false until the endpoint is reserved for benchmarks. Use a separate machine identifier and exact revisions for every installation. Change the engine description when flags, context, template or placement change. The scheduler fingerprints the entire profile and runs at most one completed screen per invocation. A completed profile waits 24 hours before another trial. Unavailable workers are deferred. Creating an empty file named pause inside the state directory stops new trial requests. A directory named running prevents overlap. After a hard interruption confirm no job is running before removing that directory.
 
 A chronological change log records discovery. Each profile has timestamped receipts. Preserve negative results and their conditions. Compare only identical model, workload and hardware identities. Retry a losing configuration when a relevant input changes, document what changed, and keep an unmodified fallback until the new build passes its own end-to-end test. The portable scheduler never edits the production configuration or learns model weights. Keep evidence local and exclude credentials, private prompts and personal paths from published receipts.
+
+## Extending the screen
+
+For an inventory of methods, run python3 techniques.py --new once to establish a baseline and repeat it daily. It uses curl to fetch the public lxe technique catalog, checks the row count, unique IDs and provenance fields, then saves a local copy. Search it with python3 techniques.py "prefix cache" --offline. The default digest favors Apple Silicon and consumer Blackwell GPUs. Use specific model and hardware filters for other systems. Results are hypotheses. No linked code is executed.
+
+For a separate streaming benchmark, create a trusted local configuration such as the one below and use python3 bench.py run worker.json --reps 6. Run python3 bench.py show to summarize the local ledger. Use an isolated directory and check that the server supports streaming usage. The optional launch, stop and memory probe fields execute local commands. Never use unreviewed configuration from a feed. The more detailed benchmark measures first-token latency, decode, prefill and concurrent streams. A long prompt needs room for both input and output.
+
+```json
+{"name":"baseline","base_url":"http://127.0.0.1:8080","model":"my-model","concurrency":2,"prefill_lengths":[1024,4096],"temperature":0}
+```
+
+For throughput estimates, run python3 ceiling.py without arguments to print the complete example input. It estimates bandwidth-limited decode from active weight bytes, expected expert overlap, KV traffic and draft cost. For measurements of expert misses, put the columns ms and misses in a CSV and run python3 fit_cost.py runs.csv --y ms --x misses. The fitted slope estimates additional milliseconds per miss within the measured conditions. It cannot establish causality or predict a different device without new data.
+
+The streaming benchmark and ceiling estimator derive from Sybil Solutions' MIT-licensed inference-optimisation-skill at fda968e7fc19. The cost fit derives from alesha-pro's MIT-licensed inference-optimization-playbook at 8ae16c8eb924. Both original license notices are distributed with the code. Catalog material remains with its respective authors.
+
+Use python3 schedule.py state --methods to include the daily technique library refresh in scheduled discovery. Add --profiles workers.json only for dedicated workers. The optional catalog client requires curl on the system path.

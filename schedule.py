@@ -55,6 +55,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("state",type=Path)
     parser.add_argument("--profiles",type=Path)
+    parser.add_argument("--methods",action="store_true",help="Update the technique library and digest (requires curl)")
     args = parser.parse_args()
     args.state.mkdir(parents=True,exist_ok=True)
     lock=args.state/"running"
@@ -69,6 +70,9 @@ def main():
             with (args.state/"changes.jsonl").open("a") as f:
                 print(json.dumps(dict(at=int(time.time()),changes=result["changes"])),file=f)
         print(len(result["changes"]),"changed PRs. Unavailable sources",result["errors"])
+        if args.methods:
+            import techniques
+            techniques.new_digest(False)
         if args.profiles:
             print(json.dumps(run(args.state,json.loads(args.profiles.read_text())),indent=2))
         return int(bool(result["errors"]))
