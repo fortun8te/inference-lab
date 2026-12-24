@@ -100,15 +100,15 @@ def screen(servers, contexts, lanes_list, *, nonce_factory=None):
                         evidence['status'] = 'stopped-on-invalid-evidence'
                         return evidence
                 # First round is a quick screen; only a plausible winner gets a fresh round.
-                first = judge(arms)
+                first = judge(arms, tasks_per_batch=lanes)
                 if first['verdict'] == 'noisy' or min(first['paired_gain_pct']) < 5:
                     cell['verdict'] = first['verdict'] if round_idx == 0 else 'not-reproduced'
                     break
                 if round_idx == 0:
                     cell['verdict'] = 'screen-only'
                 else:
-                    cell['verdict'] = judge(cell['arms'])['verdict']
-            cell['comparison'] = judge(cell['arms'])
+                    cell['verdict'] = judge(cell['arms'], tasks_per_batch=lanes)['verdict']
+            cell['comparison'] = judge(cell['arms'], tasks_per_batch=lanes)
     evidence['status'] = 'screen-completed'
     return evidence
 

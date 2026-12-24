@@ -49,7 +49,10 @@ def ask(port, body, timeout=15):
         conn.close()
 
 
-def judge(arms):
+def judge(arms, *, tasks_per_batch=1):
+    """Compare equal-sized batches; throughput counts successful tasks, not batches."""
+    if type(tasks_per_batch) is not int or tasks_per_batch < 1:
+        raise ValueError("tasks_per_batch must be a positive integer")
     if len(arms) < 4 or len(arms)%4 or "".join(x["arm"] for x in arms) != "ABBA"*(len(arms)//4):
         return {"verdict":"incomplete"}
     if not all(x["correct"] for x in arms):
@@ -64,7 +67,8 @@ def judge(arms):
     if len(a) >= 4 and drift <= .15 and min(gains) >= 5:
         verdict = "candidate"
     return dict(verdict=verdict, paired_gain_pct=gains, drift_pct=100*drift,
-                tasks_min_a=60/statistics.mean(a), tasks_min_b=60/statistics.mean(b))
+                tasks_min_a=60*tasks_per_batch/statistics.mean(a),
+                tasks_min_b=60*tasks_per_batch/statistics.mean(b))
 
 
 def trial(model, send, repeats=2, blocks=64, compare=False):

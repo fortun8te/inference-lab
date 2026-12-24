@@ -26,9 +26,9 @@ def record(server,jobs,context,seconds_a=2,seconds_b=1,bad=False,mismatch=False)
 
 
 class SweepTests(unittest.TestCase):
-    def run_screen(self, fn):
+    def run_screen(self, fn, lanes=2):
         with patch('sweep.batch',side_effect=fn) as batch:
-            r=sweep.screen({k:FakeServer(k) for k in 'AB'},[4096],[2],nonce_factory=itertools.count(100).__next__)
+            r=sweep.screen({k:FakeServer(k) for k in 'AB'},[4096],[lanes],nonce_factory=itertools.count(100).__next__)
             return r,batch.call_args_list
 
     def test_winner_gets_second_round_with_matched_unique_prompts(self):
@@ -37,6 +37,17 @@ class SweepTests(unittest.TestCase):
         self.assertEqual([x.args[0].name for x in calls],list('ABBAABBA'))
         for i in range(0,8,2): self.assertEqual(calls[i].args[1],calls[i+1].args[1])
         self.assertNotEqual(calls[0].args[1],calls[4].args[1])
+
+    def test_comparison_counts_tasks_not_batches(self):
+        for lanes in (1, 4):
+            with self.subTest(lanes=lanes):
+                r, calls = self.run_screen(record, lanes=lanes)
+                comparison = r['cells'][0]['comparison']
+                self.assertEqual(comparison['tasks_min_a'], 30 * lanes)
+                self.assertEqual(comparison['tasks_min_b'], 60 * lanes)
+                self.assertEqual(comparison['paired_gain_pct'], [100] * 4)
+                self.assertEqual(comparison['verdict'], 'candidate')
+                self.assertEqual(len(calls), 8)
 
     def test_flat_screen_skips_second_round(self):
         r,calls=self.run_screen(lambda *args:record(*args,seconds_b=2))
