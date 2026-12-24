@@ -16,6 +16,14 @@ class Bench(unittest.TestCase):
     def test_incomplete(self):
         self.assertEqual(lab.judge([])["verdict"],"incomplete")
 
+    def test_judge_single_task_default_and_invalid_batch_size(self):
+        rows = [dict(arm=x, seconds=2, correct=True) for x in "ABBA"]
+        self.assertEqual(lab.judge(rows)["tasks_min_a"], 30)
+        self.assertEqual(lab.judge(rows)["tasks_min_b"], 30)
+        for invalid in (0, -1, 1.5, True):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                lab.judge(rows, tasks_per_batch=invalid)
+
     def test_drift(self):
         rows = [dict(arm=x,seconds=1 if x=="B" else 2,correct=True) for x in "ABBAABBA"]
         self.assertEqual(lab.judge(rows)["verdict"],"candidate")

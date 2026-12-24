@@ -94,6 +94,25 @@ For a separate streaming benchmark, create a trusted local configuration such as
 {"name":"baseline","base_url":"http://127.0.0.1:8080","model":"my-model","concurrency":2,"prefill_lengths":[1024,4096],"temperature":0}
 ```
 
+### Faster matched context and lane screening
+
+The streaming benchmark fails closed on a truncated stream, missing usage, missing completion marker, missing final answer, looping output or incorrect retrieval. It records nonzero exit status and the failed receipt instead of treating absent speed as success. It only connects to loopback servers, disables redirects/proxies and verifies the requested model alias. It reports first generated token separately from first answer (reasoning and final response are not conflated). Decode rates are estimates from reported completion tokens and observed streamed output timing, not individual device token timestamps. Some servers do not provide the required standard SSE evidence; they are unsupported until they do.
+
+For a quick, matched A/B screen with real usage-backed context accounting, use `sweep.py`. Create two **dedicated, already running** worker configuration files with the same model revision and tokenizer; use equivalent hardware/placement and consistent request controls. For example:
+
+```json
+{"name":"baseline","base_url":"http://127.0.0.1:8080","model":"my-model","model_revision":"exact-weights-and-quant","tokenizer":"exact-tokenizer-revision","engine":"baseline-build-flags","machine":"isolated-worker-a","dedicated":true}
+```
+
+The candidate file uses its own exact engine and machine identity and different local port. An explicit `request_timeout_s` (default 300, max 1800) controls the request budget. Match all settings except the tested change. Avoid placing workers together on one GPU if that changes memory allocation or power; run a sequential controlled comparison instead if needed.
+
+```sh
+python3 sweep.py baseline.json candidate.json --receipt quick.json
+python3 sweep.py baseline.json candidate.json --contexts 65536,131072,262144 --lanes 1,4,8 --receipt long.json
+```
+
+The default is a cheap 4K one-lane screen. Each selected cell uses a fresh paired ABBA round (four batches). Only cells with a consistent 5% or greater speed gain and acceptable drift receive a second four-batch round; a flat or noisy cell therefore skips half the matched batches. Context denotes the configured per-lane limit, not a claim that the input equaled that many tokens. The initial calibration estimates filler size; each arm must actually report at least 80% of the requested limit, leave output headroom, and report identical paired input token counts. A missing, incorrect, or out-of-range answer stops the matrix. Every retained cell records per-lane results, answer hashes, elapsed time, token counts, first-token/answer latency, completed tasks/minute and aggregate output rate. The second round is fresh evidence, not a promotion: use the independent distribution verifier and tests representative of the real workload before deploying. This saves screening time, not necessarily model inference time.
+
 For throughput estimates, run python3 ceiling.py without arguments to print the complete example input. It estimates bandwidth-limited decode from active weight bytes, expected expert overlap, KV traffic and draft cost. For measurements of expert misses, put the columns ms and misses in a CSV and run python3 fit_cost.py runs.csv --y ms --x misses. The fitted slope estimates additional milliseconds per miss within the measured conditions. It cannot establish causality or predict a different device without new data.
 
 The streaming benchmark and ceiling estimator derive from Sybil Solutions' MIT-licensed inference-optimisation-skill at fda968e7fc19. The cost fit derives from alesha-pro's MIT-licensed inference-optimization-playbook at 8ae16c8eb924. Both original license notices are distributed with the code. Catalog material remains with its respective authors.
