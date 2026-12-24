@@ -1,7 +1,11 @@
 name: Offline tests
 on:
   push:
+    branches: [main]
   pull_request:
+concurrency:
+  group: offline-tests-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
