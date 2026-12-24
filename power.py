@@ -359,7 +359,7 @@ class _PowerSampler:
 
     def __init__(self, machine, sampler=None, runner=None,
                  interval_s=DEFAULT_INTERVAL_S, sample_timeout_s=5.0,
-                 clock=time.monotonic):
+                 clock=time.perf_counter):
         if callable(machine) and sampler is None:
             sampler, machine = machine, "fixture"
         self.machine = normalize_machine(machine)
@@ -426,7 +426,7 @@ class _PowerSampler:
 
 
 def sample_power(machine, sampler=None, runner=None, interval_s=DEFAULT_INTERVAL_S,
-                 sample_timeout_s=5.0, clock=time.monotonic):
+                 sample_timeout_s=5.0, clock=time.perf_counter):
     """Context manager yielding telemetry updated in place at exit.
 
     ``machine`` is "mac", "windows", "wsl", "linux", "nvidia" or "fixture"

@@ -89,11 +89,11 @@ class Server:
                 "temperature": self.cfg.get("temperature", 0.6) if temperature is None else temperature}
         req = urllib.request.Request(self.base + "/v1/chat/completions", data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json", "Accept": "text/event-stream"})
-        t0 = time.monotonic(); t_first = t_answer = t_last = None
+        t0 = time.perf_counter(); t_first = t_answer = t_last = None
         text, reasoning = [], []; usage = {}; done = False; finish_reason = None
         with self.opener.open(req, timeout=timeout) as r:
             for raw in r:
-                now = time.monotonic()
+                now = time.perf_counter()
                 if now - t0 > timeout:
                     raise BenchmarkEvidenceError("stream exceeded request deadline")
                 line = raw.decode("utf-8", "strict").strip()
@@ -131,7 +131,7 @@ class Server:
                         if finish_reason is not None and finish_reason != reason:
                             raise BenchmarkEvidenceError("conflicting finish reasons")
                         finish_reason = reason
-        t_end = time.monotonic()
+        t_end = time.perf_counter()
         if not done or finish_reason not in {"stop", "length"}:
             raise BenchmarkEvidenceError("stream missing successful finish reason or [DONE]")
         if not isinstance(usage, dict):
@@ -223,17 +223,17 @@ def run(cfg_path, long_ctx=None, skip_cn=False, reps=6):
     watch = MemWatch(cfg["memory"], stop_server) if cfg.get("memory", {}).get("probe") else None
     if cfg.get("launch"):
         stop_server()
-        t0 = time.monotonic()
+        t0 = time.perf_counter()
         subprocess.run(cfg["launch"], check=True, capture_output=True)
         if watch:
             watch.start()
         deadline = t0 + cfg.get("health_timeout_s", 900)
         while not srv.healthy():
-            if time.monotonic() > deadline or (watch and watch.tripped):
+            if time.perf_counter() > deadline or (watch and watch.tripped):
                 res.update(ok=False, error="server did not become healthy")
                 return finish(res, flags, watch)
             time.sleep(1)
-        res["startup_s"] = round(time.monotonic() - t0, 1)
+        res["startup_s"] = round(time.perf_counter() - t0, 1)
         log("healthy after", res["startup_s"], "s")
     else:
         if not srv.healthy():

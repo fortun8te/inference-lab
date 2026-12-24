@@ -28,7 +28,7 @@ def require_config(cfg):
 
 
 def batch(server, jobs, context, *, timeout=None):
-    start = time.monotonic()
+    start = time.perf_counter()
     def request(job):
         prompt, codes = job
         try:
@@ -43,7 +43,10 @@ def batch(server, jobs, context, *, timeout=None):
             return dict(correct=False, context_ok=False, error=type(exc).__name__)
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         rows = list(pool.map(request, jobs))
-    wall = time.monotonic() - start
+    wall = time.perf_counter() - start
+    if not math.isfinite(wall) or wall <= 0:
+        return dict(correct=False, seconds=None, rows=rows, timing_error='nonpositive or invalid elapsed time',
+                    successful_tasks_per_min=None, aggregate_tokens_per_s=None)
     eligible = all(r['correct'] and r['context_ok'] for r in rows)
     return dict(correct=eligible, seconds=wall, rows=rows,
                 successful_tasks_per_min=60 * sum(r['correct'] and r['context_ok'] for r in rows) / wall,

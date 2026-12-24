@@ -84,6 +84,12 @@ class SweepTests(unittest.TestCase):
             for s in servers:s.shutdown();s.server_close()
             for t in threads:t.join(timeout=3)
 
+    def test_zero_resolution_is_not_a_valid_timing(self):
+        jobs=sweep.make_jobs(4096,1,1.0,12)
+        with patch('sweep.time.perf_counter',return_value=10):
+            r=sweep.batch(FakeServer('A'),jobs,2048+96)
+        self.assertFalse(r['correct']);self.assertIsNone(r['seconds']);self.assertIsNone(r['aggregate_tokens_per_s'])
+
     def test_out_of_context_and_wrong_outputs_fail(self):
         jobs=sweep.make_jobs(4096,2,1.0,12)
         # Fake reports only 2048 tokens: below 80% of 4096.

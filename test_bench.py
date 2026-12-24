@@ -2,6 +2,7 @@ import contextlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading
 import io
+import itertools
 import json
 import os
 from pathlib import Path
@@ -32,7 +33,7 @@ def usage(p=12,c=3):
 class StreamTests(unittest.TestCase):
     def chat(self, events, **kwargs):
         s=bench.Server({'model':'fake'})
-        with patch.object(s.opener,'open',return_value=FakeStream(events)):
+        with patch.object(s.opener,'open',return_value=FakeStream(events)), patch('bench.time.perf_counter',side_effect=itertools.count(0,0.01).__next__):
             return s.chat('test',16,**kwargs)
 
     def test_complete_reasoning_and_answer(self):

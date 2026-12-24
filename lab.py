@@ -90,9 +90,9 @@ def trial(model, send, repeats=2, blocks=64, compare=False):
                 prompt = doc+"\nCurrent record code: "+key+". Reply with only the six digits of the current code."
                 body = dict(model=model, messages=[dict(role="user",content=prompt)],
                             temperature=0, stream=False, max_tokens=48)
-                start = time.monotonic()
+                start = time.perf_counter()
                 response = send(arm,body)
-                elapsed = time.monotonic()-start
+                elapsed = time.perf_counter()-start
                 answer = response["choices"][0]["message"]["content"] or ""
                 ok = answer.strip()==key
                 usage = response.get("usage") or {}
