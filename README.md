@@ -1,8 +1,42 @@
 # Inference Lab
 
-Inference Lab helps you decide whether a local language model fits, whether a cache change preserves answers and whether a second runtime is worth a longer trial. It runs with Python 3.10 or later using the standard library. The same code works beside a Metal or MLX worker on a Mac and a CUDA worker on Windows or Linux. It speaks the OpenAI chat completions protocol on loopback. No cloud model, prompt upload, GPU driver installation, model download or system service is required.
+[![Offline tests](https://github.com/fortun8te/inference-lab/actions/workflows/tests.yml/badge.svg)](https://github.com/fortun8te/inference-lab/actions/workflows/tests.yml) · [MIT](LICENSE) · [Agent skill](SKILL.md)
 
-This document describes the whole workflow. The portable tools handle estimates, discovery, repeatable short experiments and receipts. You supply one or two dedicated running model servers. Tasks that require privileged control over production machines, vendor builds, power settings, application credentials or model deployment stay outside this distribution.
+**Will a faster local LLM actually finish your work sooner?** Inference Lab compares two local workers, checks that they still answer correctly, and estimates how much work it takes to recover the cost of switching.
+
+## Try it in 30 seconds
+
+All you need for this example is Python 3.10+ and Git. It runs offline after cloning, with no model or GPU required.
+
+```sh
+git clone https://github.com/fortun8te/inference-lab.git
+cd inference-lab
+python3 payback.py --demo
+python3 payback.py --demo --batches 100
+```
+
+In this synthetic example, a new worker cuts a batch from 125 ms to 100 ms. Preparing it costs an extra 500 ms. At ten batches you lose 250 ms. At twenty you break even. **Batch 21 is the first win.** At a hundred batches you save two seconds.
+
+## Bring your own model
+
+| Question | Tool |
+|---|---|
+| Will the weights and cache fit on this machine? | [Plan memory use](lab.py) |
+| Which worker wins at my context length and concurrency? | [Run a matched sweep](sweep.py) |
+| Does the win survive setup costs? | [Replay the sweep](payback.py) |
+| Did the new engine change the answers? | [Check 32 prompts](verifier.py) |
+
+The portable tools use the Python standard library and talk to dedicated OpenAI-compatible servers on loopback. Use them with Metal or MLX on Apple Silicon and CUDA on Windows or Linux. You control the servers and deployment.
+
+## Replay a real comparison
+
+After [running a sweep](#running-a-sweep), supply the extra setup time you measured for the candidate and the number of full batches you expect to run before that setup repeats.
+
+```sh
+python3 payback.py --receipt quick.json --setup-ms 500 --batches 100
+```
+
+The replay checks individual retrieval results, context usage, matched token counts and the order of both timing rounds. It uses the smallest observed savings across four matched pairs. A batch includes all concurrent lanes. A tie favors the baseline. This estimate assumes the same workload repeats and cannot predict future variance. A promising result still needs validation on your own tasks.
 
 ## Quick start
 
@@ -97,6 +131,8 @@ For a separate streaming benchmark, create a trusted local configuration such as
 ### Faster matched context and lane screening
 
 The streaming benchmark fails closed on a truncated stream, missing usage, missing completion marker, missing final answer, looping output or incorrect retrieval. It records nonzero exit status and the failed receipt instead of treating absent speed as success. It only connects to loopback servers, disables redirects/proxies and verifies the requested model alias. It reports first generated token separately from first answer (reasoning and final response are not conflated). Decode rates are estimates from reported completion tokens and observed streamed output timing, not individual device token timestamps. Some servers do not provide the required standard SSE evidence; they are unsupported until they do.
+
+### Running a sweep
 
 For a quick, matched A/B screen with real usage-backed context accounting, use `sweep.py`. Create two **dedicated, already running** worker configuration files with the same model revision and tokenizer; use equivalent hardware/placement and consistent request controls. For example:
 
